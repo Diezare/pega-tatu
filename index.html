@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#131219">
-  <meta name="description" content="Pega o Tatu, um arcade rural de três fases.">
+  <meta name="description" content="Pega o Tatu, um arcade rural de quatro fases.">
   <title>Pega o Tatu!</title>
   <link rel="icon" href="assets/tatu.png">
   <link rel="stylesheet" href="style.css">
@@ -12,6 +12,7 @@
 </head>
 <body>
   <main class="arcade">
+    <audio id="hornAudio" src="assets/busina.mp3" preload="auto"></audio>
     <audio id="tatuVoice" src="assets/olha-o-tatu.mp3" preload="auto"></audio>
     <header class="topbar">
       <div class="brand"><img src="assets/tatu.png" width="36" height="36" alt=""><span>PEGA O TATU</span></div>
@@ -23,8 +24,8 @@
 
     <section class="cabinet" aria-label="Pega o Tatu">
       <div class="hud">
-        <div><span class="hud-label">JOGADOR</span><strong>P1</strong></div>
-        <div><span class="hud-label">FASE</span><strong id="stageNumber">01 / 03</strong></div>
+        <div><span class="hud-label">JOGADOR</span><strong>P1</strong><span id="roundClock" hidden>45 s</span></div>
+        <div><span class="hud-label">FASE</span><strong id="stageNumber">01 / 04</strong></div>
         <div><span class="hud-label" id="lifeLabel">TATUS SALVOS</span><strong id="hearts" aria-label="3 vidas">♥ ♥ ♥</strong><strong id="crossingCount" hidden>0 / 7</strong></div>
         <div><span class="hud-label">PONTOS</span><strong id="score">00000</strong></div>
       </div>
@@ -73,12 +74,13 @@
       </div>
     </section>
 
-    <ol class="stages" aria-label="Fases">
-      <li class="active" aria-current="step"><span>01</span><div><b>Estrada de chão</b><small>Sete tatus a salvo</small></div></li>
-      <li><span>02</span><div><b>O pasto das tocas</b><small>Caça ao esconderijo</small></div></li>
-      <li><span>03</span><div><b>Confusão no circo</b><small>Do Focus à viatura</small></div></li>
+    <ol class="stages" aria-label="Seleção de fases">
+      <li><button class="stage-choice active" type="button" data-stage="0" data-description="Sete tatus a salvo" aria-current="step"><span>01</span><span><b>Estrada de chão</b><small>Sete tatus a salvo</small></span></button></li>
+      <li><button class="stage-choice" type="button" data-stage="1" data-description="Caça ao esconderijo" disabled><span>02</span><span><b>O pasto das tocas</b><small>Bloqueada</small></span></button></li>
+      <li><button class="stage-choice" type="button" data-stage="2" data-description="Do Focus à viatura" disabled><span>03</span><span><b>Confusão no circo</b><small>Bloqueada</small></span></button></li>
+      <li><button class="stage-choice" type="button" data-stage="3" data-description="Desafio de 45 segundos" disabled><span>04</span><span><b>A vingança dos tatus</b><small>Bloqueada</small></span></button></li>
     </ol>
-    <p class="footer">Recorde local <strong id="best">00000</strong></p>
+    <p class="footer">Recorde local <strong id="best">00000</strong><span id="bonusRecord" hidden> · Recorde no bônus <strong id="bonusBest">0</strong> tatus</span></p>
     <p id="announcement" class="sr-only" aria-live="polite"></p>
   </main>
 </body>

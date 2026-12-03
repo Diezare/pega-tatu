@@ -8,7 +8,7 @@ const face = new Image();
 face.src = "assets/rosto.png";
 const ground = 196;
 const width = canvas.width;
-const stageCards = [...document.querySelectorAll(".stages li")];
+const stageCards = [...document.querySelectorAll(".stages [data-stage]")];
 const playButton = byId("action");
 const overlay = byId("overlay");
 const pauseButton = byId("pause");
@@ -25,6 +25,7 @@ const crossingDuration = 1.42;
 const mascotHitX = 655;
 const throwRange = 270;
 const throwDuration = 1.05;
+const bonusDuration = 45;
 
 const stages = [
   {
@@ -55,6 +56,12 @@ const stages = [
     obstacles: [[920, "log"], [1250, "crate"], [1540, "rock"], [1900, "log"],
       [2230, "rock"], [2440, "crate"], [2810, "log"], [3170, "rock"], [3410, "log"], [3780, "crate"]],
     palette: ["#151927", "#252632", "#39354a", "#655067", "#986b75", "#ffc991", "#43394f", "#302b42", "#30474b", "#577371", "#514456"]
+  },
+  {
+    name: "A vingança dos tatus",
+    briefing: "O circo montou uma pista para o Focus! Acelere e acerte o máximo de tatus em 45 segundos. Eles levantam e voltam correndo para o picadeiro.",
+    objective: "Acerte os tatus em sequência para fazer combos.",
+    palette: ["#26203f", "#4a2c5a", "#65406e", "#ae5e72", "#e8876e", "#ffe08f", "#583854", "#3e3152", "#47666a", "#8f996f", "#72515b"]
   }
 ];
 
@@ -72,8 +79,6 @@ let audio;
 let mixer;
 let engine;
 let noiseBuffer;
-let hornTimer;
-
 let skidding = false;
 let musicBeat = 0;
 let nextBeat = 0;
@@ -98,11 +103,18 @@ let thirdBeat;
 let pickupTime;
 let throwStart;
 let throwTarget;
+let bonus;
+let bonusBest = 0;
+let unlocked = 0;
 try {
   best = Math.max(0, Number(localStorage.getItem("pega-tatu-recorde")) || 0);
   muted = localStorage.getItem("pega-tatu-mudo") === "true";
+  bonusBest = Math.max(0, Number(localStorage.getItem("pega-tatu-recorde-bonus")) || 0);
+  const lastStage = localStorage.getItem("pega-tatu-fase-liberada");
+  unlocked = lastStage === null && best >= 2900 ? 3 : clamp(parseInt(lastStage, 10) || 0, 0, 3);
 } catch {}
 byId("best").textContent = pointsText(best);
+byId("bonusBest").textContent = String(bonusBest);
 
 function rect(x, y, w, h, color) {
   ctx.fillStyle = color;
@@ -205,7 +217,7 @@ function tintedFace(x, y, w, h, redness) {
   ctx.restore();
 }
 
-function actor(x, y, scale, direction, step, reaching, angry = false, carrying = false) {
+function actor(x, y, scale, direction, step, reaching, angry = false, carrying = false, jumping = false) {
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   ctx.scale(direction * scale, scale);
@@ -240,7 +252,10 @@ function actor(x, y, scale, direction, step, reaching, angry = false, carrying =
     if (angry) {
       poly("#572e2d", [[-9+shake,-64],[-2+shake,-62],[-2+shake,-60],[-9+shake,-62]]);
       poly("#572e2d", [[2+shake,-62],[8+shake,-64],[8+shake,-62],[2+shake,-60]]);
-      mouth(shake, -51, .36 + Math.abs(Math.sin(clock * 17)) * .64);
+    }
+    if (angry || jumping) {
+      const opening = jumping ? 1 : .55 + Math.abs(Math.sin(clock * 19)) * .60;
+      mouth(shake, -51, opening);
     }
   } else {
     rect(-9, -70, 19, 21, "#d69669");
@@ -568,6 +583,48 @@ function drawFinaleAnimal() {
   }
 }
 
+function drawBonus() {
+  const carX = player.x - camera;
+  const tentX = 346 - camera % 900;
+  if (tentX > -90) circus(tentX);
+  const step = Math.sin(clock * 24);
+  car(carX, 215, 1.08, player.speed > 8 && step > 0, held("jump"), bonus.combo && bonus.elapsed - bonus.lastHit < .72 ? 1 : 0);
+  for (const animal of bonus.animals) {
+    const x = animal.x - camera;
+    if (animal.hitAge >= 0) {
+      const spin = clamp(animal.hitAge / .44, 0, 1);
+      ctx.save();
+      ctx.translate(x + spin * 31 + Math.max(0, animal.hitAge - .48) * 64,
+        animal.y - Math.sin(spin * Math.PI) * 41);
+      ctx.rotate(spin * Math.PI * 4);
+      tatu(0, 0, .71, spin >= 1 ? step : 0);
+      ctx.restore();
+      if (animal.hitAge < .30) {
+        const radius = 6 + 35 * animal.hitAge;
+        rect(x - radius, animal.y - 17, radius * 2, 2, "#fff0aa");
+        rect(x - 1, animal.y - 17 - radius, 2, radius * 2, "#ffaa58");
+      }
+    } else {
+      drawCrossing(animal, animal);
+    }
+  }
+  if (mode === "victory") {
+    circus(371);
+    tatu(332, 203, .94, 0);
+    if (bonus.hits) drawCup(383, 169);
+  }
+}
+
+function drawCup(x, y) {
+  rect(x - 24, y - 31, 48, 23, "#aa693b");
+  rect(x - 20, y - 27, 40, 15, "#f4aa52");
+  rect(x - 16, y - 25, 32, 10, "#573d50");
+  poly("#ffcf64", [[x-16,y-34],[x+16,y-34],[x+12,y-14],[x+4,y-8],[x+4,y],[x-4,y],[x-4,y-8],[x-12,y-14]]);
+  rect(x-12,y-31,4,14,"#fff1a5");
+  rect(x-15,y,30,5,"#b2764b");
+  rect(x-12,y-2,24,2,"#ffe18a");
+}
+
 function draw() {
   const stage = stages[phase];
   if (mode === "intro") {
@@ -581,6 +638,10 @@ function draw() {
   terrain(stage.palette, camera, phase);
   if (phase === 0) {
     drawRoad(stage);
+    return;
+  }
+  if (phase === 3) {
+    drawBonus();
     return;
   }
   if (phase === 2 && thirdBeat === "drive") {
@@ -603,11 +664,11 @@ function draw() {
     }
   } else {
     const tentX = stage.length - camera + 75;
-    if ((mode === "victory" || mode === "finale" && finaleTime >= throwDuration) && tentX < width + 140) circus(tentX);
+    if ((mode === "clear" || mode === "finale" && finaleTime >= throwDuration) && tentX < width + 140) circus(tentX);
     if (impact && impact.carX - camera > -65) car(impact.carX - camera, 215, 1.08, false, true);
     const patrol = patrolX - camera;
     if (patrol > -50 && patrol < width + 50) patrolCar(patrol, mode === "play" && step > 0, mode === "finale" || mode === "victory");
-    if (mode === "finale" || mode === "victory") drawFinaleAnimal();
+    if (mode === "finale" || mode === "clear") drawFinaleAnimal();
   }
   for (const [x, kind] of stage.obstacles) {
     if (x > camera - 30 && x < camera + width + 30) obstacle(x - camera, kind);
@@ -615,7 +676,9 @@ function draw() {
   const visible = player.invulnerable <= 0 || Math.floor(clock * 19) % 2 === 0 || mode !== "play";
   if (visible) {
     const x = player.x - camera;
-    actor(x, ground - jump, .79, player.direction, running || celebrating ? step : 0, player.reach > 0, irritation > 0, celebrating || phase === 1 && mode === "clear" || phase === 2 && thirdBeat === "chase");
+    const carrying = celebrating || phase === 1 && mode === "clear" || phase === 2 && thirdBeat === "chase";
+    actor(x, ground - jump, .79, player.direction, running || celebrating ? step : 0,
+      player.reach > 0, irritation > 0, carrying, jump > 2);
   }
   if (accent > 0) {
     const x = player.x - camera;
@@ -723,6 +786,7 @@ function crashSound() {
 
 function cancelHorn() {
   byId("tatuVoice").pause();
+  byId("hornAudio").pause();
 }
 
 function honk(spoken) {
@@ -742,12 +806,10 @@ function honk(spoken) {
     });
     return;
   }
-  if (muted || clock < hornTimer || audio?.state !== "running") return;
-  hornTimer = clock + .32;
-  const when = audio.currentTime;
-  note(392, when, .26, .095, "triangle");
-  note(494, when + .014, .23, .064, "triangle");
-  note(784, when, .115, .016, "sine");
+  if (muted) return;
+  const recording = byId("hornAudio");
+  recording.currentTime = 0;
+  recording.play().catch(() => {});
 }
 
 const effects = {
@@ -797,29 +859,38 @@ soundButton.addEventListener("click", () => {
 updateSound();
 
 function updateHUD() {
-  byId("lifeLabel").textContent = phase === 0 ? "TATUS SALVOS" : "VIDAS";
-  byId("hearts").hidden = phase === 0;
-  byId("crossingCount").hidden = phase !== 0;
-  if (phase === 0) byId("crossingCount").textContent = savedTatus + " / " + crossings.length;
-  byId("stageNumber").textContent = pointsText(phase + 1).slice(-2) + " / 03";
+  const inBonus = phase === 3;
+  byId("lifeLabel").textContent = inBonus ? "TATUS ACERTADOS" : phase === 0 ? "TATUS SALVOS" : "VIDAS";
+  byId("hearts").hidden = phase === 0 || inBonus;
+  byId("crossingCount").hidden = phase !== 0 && !inBonus;
+  if (phase === 0 || inBonus) {
+    byId("crossingCount").textContent = inBonus ? String(bonus.hits) : savedTatus + " / " + crossings.length;
+  }
+  byId("roundClock").hidden = !inBonus;
+  byId("stageNumber").textContent = "0" + (phase + 1) + " / 0" + stages.length;
   byId("hearts").setAttribute("aria-label", lives + (lives === 1 ? " vida" : " vidas"));
   [...byId("hearts").children].forEach((heart, i) => heart.classList.toggle("empty", i >= lives));
-  byId("score").textContent = pointsText(score);
+  byId("score").textContent = pointsText(inBonus ? bonus.hits * 100 : score);
   if (score > best) {
     best = score;
     byId("best").textContent = pointsText(best);
     try { localStorage.setItem("pega-tatu-recorde", best); } catch {}
   }
-  stageCards.forEach((card, i) => {
-    card.classList.toggle("active", i === phase && mode !== "victory");
-    card.classList.toggle("done", i < phase || mode === "victory");
-    if (i === phase && mode !== "victory") card.setAttribute("aria-current", "step");
-    else card.removeAttribute("aria-current");
+  stageCards.forEach((button, i) => {
+    const locked = i > unlocked;
+    const current = i === phase;
+    button.disabled = locked;
+    button.classList.toggle("active", current);
+    button.classList.toggle("done", !locked && i < unlocked);
+    button.querySelector("small").textContent = locked ? "Bloqueada" : button.dataset.description;
+    if (current) button.setAttribute("aria-current", "step");
+    else button.removeAttribute("aria-current");
   });
+  byId("bonusRecord").hidden = unlocked < 3;
 }
 
 function driving() {
-  return phase === 0 || phase === 2 && thirdBeat === "drive";
+  return phase === 0 || phase === 3 || phase === 2 && thirdBeat === "drive";
 }
 
 function updateControls() {
@@ -859,7 +930,8 @@ function resetStage() {
   pickupTime = 0;
   throwStart = 0;
   throwTarget = 0;
-  hornTimer = 0;
+  bonus = {elapsed: 0, nextWave: .6, wave: 0, animals: [], lastHit: -5, hits: 0, combo: 0, maxCombo: 0};
+  byId("roundClock").textContent = String(bonusDuration) + " s";
   impact = null;
   dialogueTime = 0;
   crossings = (stages[phase].crossings ?? []).map((x, i) => ({
@@ -909,8 +981,9 @@ function showBriefing() {
   setMode("briefing", "FASE 0" + (phase + 1), stage.name, stage.briefing, "▶ COMEÇAR", play);
 }
 
-function startRun() {
-  phase = 0;
+function startStage(index = 0) {
+  if (index > unlocked) return;
+  phase = index;
   score = 0;
   phaseScore = 0;
   showBriefing();
@@ -921,7 +994,7 @@ function play() {
   unlockAudio();
   byId("announcement").textContent = stages[phase].objective;
   if (player.x === 85) {
-    const opening = ["Bora pra casa. Olho na pista!", "Volta aqui, tatu!", "Agora sim. De volta pro Focus!"];
+    const opening = ["Bora pra casa. Olho na pista!", "Volta aqui, tatu!", "Agora sim. De volta pro Focus!", "Agora eu quero ver quantos eu acerto!"];
     say(opening[phase]);
   } else {
     byId("dialogue").hidden = dialogueTime <= 0;
@@ -941,21 +1014,28 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && mode === "play") togglePause();
 });
 
+function nextStage() {
+  phase++;
+  phaseScore = score;
+  showBriefing();
+}
+
 function clearStage() {
+  const next = Math.min(phase + 1, stages.length - 1);
+  if (next > unlocked) {
+    unlocked = next;
+    try { localStorage.setItem("pega-tatu-fase-liberada", unlocked); } catch {}
+  }
   score += phase === 0 ? savedTatus * 100 : 400 * (phase + 1) + lives * 100;
   accent = 1;
   effect("win");
   if (phase === 2) {
-    setMode("victory", "MISSÃO CUMPRIDA", "De volta ao circo!", "O tatu acertou o capô, quicou e correu para a lona. O guarda reconheceu o mascote do circo, e Serginho pôde seguir tranquilo. Pontuação: " + score + ".", "▶ JOGAR DE NOVO", startRun);
+    setMode("clear", "BÔNUS DESBLOQUEADO", "De volta ao circo!", "O guarda reconheceu o mascote! Agora o circo convida Serginho e o Focus para uma prova de 45 segundos. Pontuação: " + score + ".", "▶ JOGAR BÔNUS", nextStage);
   } else {
     const message = phase === 0
       ? "Sete tatus a salvo! Um deles correu para o pasto. Serginho estaciona o Focus e vai atrás a pé."
       : "Serginho achou o esconderijo, levantou o tatu e voltou para o Focus. Só que o bicho escapou mais uma vez...";
-    setMode("clear", "FASE CONCLUÍDA", phase === 0 ? "Que poeira!" : "Tatu no braço!", message, "▶ PRÓXIMA FASE", () => {
-      phase++;
-      phaseScore = score;
-      showBriefing();
-    });
+    setMode("clear", "FASE CONCLUÍDA", phase === 0 ? "Que poeira!" : "Tatu no braço!", message, "▶ PRÓXIMA FASE", nextStage);
   }
   updateHUD();
 }
@@ -1225,6 +1305,88 @@ function updateFinale(dt) {
   if (finaleTime >= 3.85) clearStage();
 }
 
+function spawnBonusWave() {
+  const fast = bonus.elapsed >= 30;
+  const group = fast ? 3 : bonus.elapsed >= 14 ? 2 : 1;
+  for (let i = 0; i < group; i++) {
+    const direction = (bonus.wave + i) % 2 ? -1 : 1;
+    const startX = player.x + 183 + i * 37 + Math.random() * 22;
+    bonus.animals.push({
+      direction, startX, x: startX, y: direction > 0 ? 171 : 233,
+      elapsed: -i * .19, hitAge: -1,
+      duration: (fast ? 1.7 : 2.18) + Math.random() * .22,
+      status: "crossing"
+    });
+  }
+  bonus.wave++;
+  bonus.nextWave = bonus.elapsed + (fast ? 1.15 : group === 2 ? 1.48 : 1.87);
+}
+
+function bonusHit(animal) {
+  animal.hitAge = 0;
+  bonus.hits++;
+  bonus.combo = bonus.elapsed - bonus.lastHit <= 1.38 ? bonus.combo + 1 : 1;
+  bonus.lastHit = bonus.elapsed;
+  bonus.maxCombo = Math.max(bonus.maxCombo, bonus.combo);
+  effect("hit");
+  if (bonus.hits === 1) say("Olha o tatu!");
+  else if (bonus.combo === 2) say("TATU DUPLO!");
+  else if (bonus.combo >= 3) say(bonus.combo + " SEGUIDOS! Putz, perdi a conta!");
+  else if (bonus.hits % 5 === 0) say("Olha outro!");
+  updateHUD();
+}
+
+function finishBonus() {
+  const record = bonus.hits > bonusBest;
+  if (record) {
+    bonusBest = bonus.hits;
+    byId("bonusBest").textContent = String(bonusBest);
+    try { localStorage.setItem("pega-tatu-recorde-bonus", bonusBest); } catch {}
+  }
+  const title = bonus.hits ? "Troféu do Serginho!" : "O mascote escapou!";
+  const trophy = bonus.hits ? "O mascote entregou o troféu ao campeão de acertar tatu. " : "";
+  const result = bonus.hits + " tatus acertados, " + bonus.hits * 100 + " pontos e combo máximo de " + bonus.maxCombo + ".";
+  effect("win");
+  setMode("victory", record ? "NOVO RECORDE" : "TEMPO ESGOTADO", title, trophy + result, "▶ TENTAR DE NOVO", () => startStage(3));
+  updateHUD();
+}
+
+function updateBonus(dt) {
+  bonus.elapsed = Math.min(bonusDuration, bonus.elapsed + dt);
+  const remaining = Math.ceil(bonusDuration - bonus.elapsed);
+  const label = remaining + " s";
+  if (byId("roundClock").textContent !== label) byId("roundClock").textContent = label;
+  updateProgress(Math.floor(bonus.elapsed / bonusDuration * 100));
+  if (bonus.elapsed >= bonusDuration) {
+    finishBonus();
+    return;
+  }
+  driveMotion(dt, Infinity);
+  camera = Math.max(0, player.x - 118);
+  dialogueTime -= dt;
+  if (dialogueTime <= 0) byId("dialogue").hidden = true;
+
+  if (bonus.elapsed >= bonus.nextWave && remaining > 1) spawnBonusWave();
+  for (const animal of bonus.animals) {
+    animal.elapsed += dt;
+    if (animal.hitAge >= 0) {
+      animal.hitAge += dt;
+      continue;
+    }
+    const crossing = clamp(animal.elapsed / animal.duration, 0, 1);
+    animal.y = animal.direction > 0 ? 171 + crossing * 62 : 233 - crossing * 62;
+    animal.x = animal.startX + (crossing - .5) * 28 * animal.direction;
+    const inLane = animal.y >= 189 && animal.y <= 223;
+    const relativeX = animal.x - player.x;
+    if (player.speed > 24 && inLane && relativeX >= -17 && relativeX <= 54) bonusHit(animal);
+  }
+  bonus.animals = bonus.animals.filter((animal) => animal.hitAge >= 0 ? animal.hitAge < 1.23 : animal.elapsed < animal.duration + .18);
+  const activeCombo = bonus.combo >= 2 && bonus.elapsed - bonus.lastHit < 1.38;
+  const message = activeCombo ? "Combo ×" + bonus.combo + "  •  100 pontos por tatu" : stages[3].objective;
+  if (byId("objective").textContent !== message) byId("objective").textContent = message;
+  music();
+}
+
 function update(dt) {
   if (mode === "crash") {
     updateCrash(dt);
@@ -1250,6 +1412,10 @@ function update(dt) {
   }
   if (phase === 2 && thirdBeat === "drive") {
     updateThirdDrive(dt);
+    return;
+  }
+  if (phase === 3) {
+    updateBonus(dt);
     return;
   }
 
@@ -1346,7 +1512,13 @@ playButton.addEventListener("click", () => {
   effect("start");
   actionHandler();
 });
-actionHandler = startRun;
+stageCards.forEach((button, i) => {
+  button.addEventListener("click", () => {
+    if (mode === "play" || mode === "pickup" || mode === "finale" || mode === "celebrate" || mode === "crash") return;
+    startStage(i);
+  });
+});
+actionHandler = () => startStage();
 byId("hearts").innerHTML = '<span aria-hidden="true">♥</span> <span aria-hidden="true">♥</span> <span aria-hidden="true">♥</span>';
 resetStage();
 let lastFrame = performance.now();
