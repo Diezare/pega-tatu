@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#131219">
+  <meta name="description" content="Pega o Tatu, um arcade rural de três fases.">
+  <title>Pega o Tatu!</title>
+  <link rel="icon" href="assets/tatu.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main class="arcade">
+    <audio id="tatuVoice" src="assets/olha-o-tatu.mp3" preload="auto"></audio>
+    <header class="topbar">
+      <div class="brand"><img src="assets/tatu.png" width="36" height="36" alt=""><span>PEGA O TATU</span></div>
+      <div class="settings">
+        <button id="pause" class="quiet" type="button" disabled>Pausar</button>
+        <button id="sound" class="quiet sound" type="button" aria-pressed="true">♪ Som ligado</button>
+      </div>
+    </header>
+
+    <section class="cabinet" aria-label="Pega o Tatu">
+      <div class="hud">
+        <div><span class="hud-label">JOGADOR</span><strong>P1</strong></div>
+        <div><span class="hud-label">FASE</span><strong id="stageNumber">01 / 03</strong></div>
+        <div><span class="hud-label" id="lifeLabel">TATUS SALVOS</span><strong id="hearts" aria-label="3 vidas">♥ ♥ ♥</strong><strong id="crossingCount" hidden>0 / 7</strong></div>
+        <div><span class="hud-label">PONTOS</span><strong id="score">00000</strong></div>
+      </div>
+      <div class="screen menu" id="screen">
+        <canvas id="field" width="480" height="240" aria-label="Cenário do jogo"></canvas>
+        <div class="dialogue" id="dialogue" hidden>
+          <img src="assets/rosto.png" width="35" height="48" alt="">
+          <div><b>SERGINHO</b><span id="line"></span></div>
+        </div>
+        <div id="overlay" class="overlay intro">
+          <div class="overlay-content">
+            <div id="eyebrow" class="eyebrow">▶ SELECIONE O JOGADOR</div>
+            <h1 id="title">PEGA O<br><em>TATU!</em></h1>
+            <p id="story">Na volta pra casa, Serginho encontra tatus atravessando a estrada. Ajude o Serginho a chegar ao fim da pista com todos a salvo!</p>
+            <div class="player-select" id="playerSelect">
+              <img src="assets/rosto.png" alt="" width="32" height="42">
+              <span><small>PLAYER 01</small><b>Serginho</b></span>
+              <span class="selected" aria-hidden="true">✓</span>
+            </div>
+            <button id="action" class="primary" type="button">▶ JOGAR</button>
+          </div>
+        </div>
+        <div class="mission" id="mission" hidden>
+          <span id="objective"></span>
+          <div id="progress" role="progressbar" aria-label="Progresso da fase" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
+        </div>
+      </div>
+      <div class="controls driving" id="controls">
+        <div class="control-group">
+          <button class="key" data-control="left" aria-label="Mover para a esquerda">←</button>
+          <button class="key" data-control="right" aria-label="Mover para a direita">→</button>
+          <span id="moveLabel">Acelerar</span>
+        </div>
+        <div class="control-group">
+          <button class="key wide" data-control="jump" aria-label="Pular ou desviar"><span>ESPAÇO</span></button>
+          <span id="jumpLabel">Frear</span>
+        </div>
+        <div class="control-group road-horns">
+          <button class="key horn" data-control="horn" aria-label="Tocar buzina" type="button"><kbd>B</kbd> Buzina</button>
+          <button class="key horn" data-control="voiceHorn" aria-label="Tocar buzina Olha o tatu" type="button"><kbd>V</kbd> Olha o tatu!</button>
+        </div>
+        <div class="control-group foot-catch">
+          <button class="key catch" data-control="catch" aria-label="Procurar na toca ou pegar o tatu"><span>X</span></button>
+          <span id="catchLabel">Procurar</span>
+        </div>
+      </div>
+    </section>
+
+    <ol class="stages" aria-label="Fases">
+      <li class="active" aria-current="step"><span>01</span><div><b>Estrada de chão</b><small>Sete tatus a salvo</small></div></li>
+      <li><span>02</span><div><b>O pasto das tocas</b><small>Caça ao esconderijo</small></div></li>
+      <li><span>03</span><div><b>Confusão no circo</b><small>Do Focus à viatura</small></div></li>
+    </ol>
+    <p class="footer">Recorde local <strong id="best">00000</strong></p>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+  </main>
+</body>
+</html>
