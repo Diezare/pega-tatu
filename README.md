@@ -18,6 +18,6 @@ Extraia o ZIP e abra `index.html` no navegador.
 1. Crie um repositório público chamado `pega-o-tatu`.
 2. Em **Add file → Upload files**, envie os arquivos extraídos e a pasta `assets`. Confirme com **Commit changes**. O `index.html` deve ficar na raiz do repositório.
 3. Em **Settings → Pages**, escolha **Deploy from a branch**, selecione **main** e **/ (root)** e clique em **Save**.
-4. Depois da publicação, abra o link exibido na página de configuração. Para esse nome de repositório, o endereço padrão é `https://SEU-USUARIO.github.io/pega-o-tatu/`.
+4. Depois da publicação, abra o link exibido na página de configuração. Para esse nome de repositório, o endereço padrão é `https://SEU-USUARIO.github.io/pega-tatu/`.
 
 Não é preciso instalar dependências nem executar uma etapa de build.
